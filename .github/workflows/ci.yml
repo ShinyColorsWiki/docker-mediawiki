@@ -6,6 +6,8 @@ jobs:
   docker:
     name: Docker image test
     runs-on: ubuntu-latest
+    env:
+      MEDIAWIKI_IMAGE: ghcr.io/shinycolorswiki/mediawiki:ci-test
     steps:
     - uses: actions/checkout@v7.0.1
 
@@ -44,7 +46,6 @@ jobs:
         cp -r config/* dev/
         cp dev/aws.example.env dev/aws.env
         cp dev/secret.example.php dev/secret.php
-        sed -i -r 's/mediawiki:latest/mediawiki:ci-test/g' docker-compose.yml
 
     - name: Build a test image on amd64 and cache
       uses: docker/build-push-action@v7.4.0
@@ -59,7 +60,7 @@ jobs:
         build-args: BUILD_VER=${{ steps.version.outputs.version }}
         load: true
         push: false
-        tags: ghcr.io/shinycolorswiki/mediawiki:ci-test
+        tags: ${{ env.MEDIAWIKI_IMAGE }}
 
     - name: Docker compose up
       run: docker compose up -d --force-recreate
@@ -69,6 +70,22 @@ jobs:
       timeout-minutes: 3
       if: success() || failure()
       run: until curl -sL --fail-with-body --max-time 10 "http://127.0.0.1:8080/wiki/Main_Page"; do sleep 1; done
+
+    - name: Test PHP, Semantic MediaWiki and TabberNeue
+      run: |
+        docker compose exec -T fastcgi php84 -r 'exit(extension_loaded("sodium") && extension_loaded("luasandbox") ? 0 : 1);'
+        maintenance() {
+          docker compose exec -T -u nginx fastcgi php84 /srv/wiki/w/maintenance/run.php "$@"
+        }
+        echo '[[Has test::SemanticValue]]' | maintenance edit --user Admin SemanticSmokeTest
+        echo '{{#ask: [[Has test::SemanticValue]] |format=list}}' | maintenance parse | grep -F 'title="SemanticSmokeTest"'
+        printf '<tabber>\nFirst=Alpha\n|-|\nSecond=Beta\n</tabber>\n' | maintenance parse | grep -F 'role="tabpanel"'
+
+    - name: Verify CirrusSearch indexed the main page in OpenSearch
+      timeout-minutes: 2
+      run: |
+        until curl -fsS --max-time 10 'http://127.0.0.1:8080/w/api.php?action=query&list=search&srsearch=intitle%3AMain&format=json' |
+          jq -e '.query.search | any(.title == "Main Page")'; do sleep 3; done
 
     - name: Test Editor
       if: success() || failure()
@@ -101,9 +118,11 @@ jobs:
       timeout-minutes: 1
       if: success() || failure()
       run: |
-        until [[ $(docker inspect --format='{{.State.Health.Status}}' docker-mediawiki-fastcgi-1) == "healthy"  ]]; do \
-          docker inspect --format='{{.State.Health}}' docker-mediawiki-fastcgi-1 && sleep 1 \
-        ; done
+        container=$(docker compose ps -q fastcgi)
+        until [[ $(docker inspect --format='{{.State.Health.Status}}' "$container") == "healthy" ]]; do
+          docker inspect --format='{{.State.Health}}' "$container"
+          sleep 1
+        done
 
     # Check test image logs
     - name: Docker compose ps

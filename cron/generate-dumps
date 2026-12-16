@@ -6,7 +6,7 @@ IFS=$'\n\t'
 # --------
 
 # PHP Version
-_phpv=83
+_phpv="${PHP_VERSION:?}"
 
 datestamp=$(date +%F)
 day=$(date +%d)

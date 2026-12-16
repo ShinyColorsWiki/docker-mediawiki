@@ -1,5 +1,5 @@
 {
-    "MWREL": "REL1_43",
+    "MWREL": "REL1_47",
     "Extensions": {
         "WMF": [
             "AbuseFilter",
@@ -31,7 +31,6 @@
             "HoneyPot",
             "ImageMap",
             "InputBox",
-            "Interwiki",
             "JsonConfig",
             "LookupUser",
             "Math",
@@ -115,12 +114,10 @@
                 "type": "github",
                 "repo": "ShinyColorsWiki/mediawiki-extensions-Sentry",
                 "branch": "master"
-            },
-            "TabberNeue": {
-                "type": "github",
-                "repo": "StarCitizenTools/mediawiki-extensions-TabberNeue",
-                "tag": "v4.1.1"
             }
+        },
+        "http": {
+            "TabberNeue": "https://github.com/StarCitizenTools/mediawiki-extensions-TabberNeue/archive/3b695fe2015983c625d7f4fd0d03bd2676f44cbd.tar.gz"
         },
         "Composer-Install": [
             "SimpleBatchUpload",

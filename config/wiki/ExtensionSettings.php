@@ -21,7 +21,6 @@ $wgMajorSiteNoticeID = 0; # Hey, Auto update enabled.
 $wgDismissableSiteNoticeForAnons = true;
 
 # Interwiki.
-wfLoadExtension( 'Interwiki' ); # for Interwiki
 $wgGroupPermissions['sysop']['interwiki'] = true;
 
 # Captcha
@@ -233,16 +232,16 @@ $wgFFmpegLocation = '/usr/bin/ffmpeg';
 $wgEnableTranscode = true;
 $wgTmhEnableMp4Uploads = true;
 
-# Elastic Search
+# OpenSearch
 wfLoadExtension( 'Elastica' );
 wfLoadExtension( 'CirrusSearch' );
 $wgSearchType = 'CirrusSearch';
 $wgCirrusSearchClusters = [
-    'default' => [ 'elasticsearch' ],
+    'default' => [ 'opensearch' ],
 ];
 
 
-# Related Articles that depends CirrusSearch(Elasticearch)
+# Related Articles uses CirrusSearch
 wfLoadExtension( 'RelatedArticles' );
 $wgRelatedArticlesUseCirrusSearch = true;
 #$wgRelatedArticlesOnlyUseCirrusSearch = true;
@@ -256,7 +255,7 @@ $wgDefaultUserOptions['math'] = 'native';
 wfLoadExtension( 'JsonConfig' ); # dependency
 wfLoadExtension( 'Chart' );
 $wgChartCliPath = '/opt/chart-renderer/cli.js';
-$wgJsonConfigModels['Tabular.JsonConfig'] = 'JsonConfig\JCTabularContent';
+$wgJsonConfigModels['Tabular.JsonConfig'] = 'MediaWiki\Extension\JsonConfig\JCTabularContent';
 $wgJsonConfigs['Tabular.JsonConfig'] = [
         'namespace' => 486,
         'nsName' => 'Data',
@@ -310,17 +309,19 @@ wfLoadExtension( 'SmiteSpam' );
 $wgGroupPermissions['bureaucrat']['smitespam'] = true;
 $wgSmiteSpamIgnoreSmallPages = false;
 
-# Semantic Mediawiki and their extensions
+# SMW 7.4 cannot store in-text annotations during Parsoid links updates.
+# https://github.com/SemanticMediaWiki/SemanticMediaWiki/issues/7205
+$wgUseParsoidParser = false;
+$wgUseParsoidLinksUpdate = false;
+
+# Semantic MediaWiki and its extensions
 wfLoadExtension( 'SemanticMediaWiki' );
-enableSemantics( 'shinycolors.wiki' );
 wfLoadExtension( 'SemanticResultFormats' );
 wfLoadExtension( 'SemanticScribunto' );
 $smwgMainCacheType = 'redis';
 $smwgQueryResultCacheType = 'redis';
 $smwgNamespace = 'https://shinycolors.wiki/id/';
-// $smwgDefaultStore = 'SMW\Elastic\ElasticStore';
-$smwgElasticsearchEndpoints = [ 'elasticsearch:9200' ];
-$smwgDVFeatures = $smwgDVFeatures | SMW_DV_PVUC;
+$smwgDVFeatures = [ 'unique-constraint' ];
 
 # Secure Link Fixer
 wfLoadExtension( 'SecureLinkFixer' );

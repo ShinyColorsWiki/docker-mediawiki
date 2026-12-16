@@ -1,12 +1,12 @@
-# Testing purpose.
-version: '3'
+# Keep test databases and uploads separate from the 1.43 stack.
+name: docker-mediawiki-147
 services:
   http:
-    image: ghcr.io/shinycolorswiki/mediawiki:latest
+    image: ${MEDIAWIKI_IMAGE:-mediawiki-local:1.47}
     build: .
     command: nginx -g 'daemon off;'
     ports:
-      - 8080:8080
+      - 127.0.0.1:8080:8080
     volumes:
       - ./dev/nginx.conf:/etc/nginx/http.d/default.conf:ro
       - sitemap:/srv/wiki/sitemap:ro
@@ -14,7 +14,7 @@ services:
     depends_on:
       - fastcgi
   fastcgi:
-    image: ghcr.io/shinycolorswiki/mediawiki:latest
+    image: ${MEDIAWIKI_IMAGE:-mediawiki-local:1.47}
     build: .
     volumes:
       - ./dev:/setting:ro
@@ -24,9 +24,14 @@ services:
       - MEDIAWIKI_SERVER=http://127.0.0.1:8080
       - MEDIAWIKI_DEBUG=1
     depends_on:
-      - mariadb
-      - redis
-      - elasticsearch
+      mariadb:
+        condition: service_started
+      redis:
+        condition: service_started
+      memcached:
+        condition: service_started
+      opensearch:
+        condition: service_healthy
   mariadb:
     image: lscr.io/linuxserver/mariadb:latest
     volumes:
@@ -46,16 +51,21 @@ services:
     image: memcached:alpine
     expose:
       - 11211
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch-oss:7.10.2
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
     environment:
       - discovery.type=single-node
-    expose:
-      - 9200
-    
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      # Local tests only. Keep the unauthenticated server off host ports.
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - DISABLE_SECURITY_PLUGIN=true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
 volumes:
   sitemap:
   images:
   db:
-  redis:

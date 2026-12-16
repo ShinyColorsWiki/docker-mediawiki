@@ -1,6 +1,6 @@
 #!/bin/bash
 
 # PHP Version
-_phpv=83
+_phpv="${PHP_VERSION:?}"
 
 sudo -u nginx -g www-data php$_phpv /srv/wiki/w/maintenance/run.php StopForumSpam:updateDenyList

@@ -32,7 +32,7 @@ if ( getenv( 'MEDIAWIKI_DEBUG' ) ) {
 	$wgCaptchaTriggers['badlogin'] = false;
 
 	# Disable GTag
-	$wgGTagAnalyticsId = null;
+	$wgGTagAnalyticsId = '';
 	$wgGroupPermissions['*']['gtag-exempt'] = true;
 
 	# Disable CrowdSec
