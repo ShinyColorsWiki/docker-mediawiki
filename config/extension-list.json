@@ -119,7 +119,7 @@
             "TabberNeue": {
                 "type": "github",
                 "repo": "StarCitizenTools/mediawiki-extensions-TabberNeue",
-                "branch": "main"
+                "tag": "v4.1.1"
             }
         },
         "Composer-Install": [

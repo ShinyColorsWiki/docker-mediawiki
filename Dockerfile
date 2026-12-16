@@ -1,4 +1,4 @@
-ARG MEDIAWIKI_VERSION=1.43.12
+ARG MEDIAWIKI_VERSION=1.43.14
 ARG ALPINE_VERSION=3.24
 ARG PHP_VERSION=83
 
@@ -62,7 +62,7 @@ ARG PHP_VERSION
 RUN apk add --update --no-cache \
     # Basic utils
     curl imagemagick rsvg-convert diffutils ffmpeg sudo lua tar bzip2 zstd bash mariadb-client \
-    nodejs \
+    nodejs python3 \
     # Web server
     nginx \
     # See https://github.com/krallin/tini.
