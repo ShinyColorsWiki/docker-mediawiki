@@ -83,10 +83,14 @@ jobs:
       if: success() || failure()
       run: curl -sL --fail-with-body --max-time 10 "http://127.0.0.1:8080/wiki/Special:Version"
 
-    - name: Test Special:MathStatus (timeout 1m)
+    - name: Verify native MathML rendering
       timeout-minutes: 1
       if: success() || failure()
-      run: curl -sL --fail-with-body --max-time 10 "http://127.0.0.1:8080/wiki/Special:MathStatus"
+      run: |
+        curl -fsSG --max-time 10 'http://127.0.0.1:8080/w/api.php' \
+          --data action=parse --data format=json --data formatversion=2 --data prop=text \
+          --data contentmodel=wikitext --data-urlencode 'text=<math>x^2</math>' |
+          jq -e '.parse.text | contains("<msup")'
 
     - name: Test /id/?curid=1 (timeout 1m)
       timeout-minutes: 1
