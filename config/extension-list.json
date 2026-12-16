@@ -110,7 +110,7 @@
                 "branch": "master"
             },
             "Sentry": {
-                "@comment": "Extension distributor has issue with Sentry Extension vendor. Download own version and compose-merge.",
+                "@comment": "Use the PHP 8.4 compatible SDK from composer.local.json instead of the fork's 4.9.0 pin.",
                 "type": "github",
                 "repo": "ShinyColorsWiki/mediawiki-extensions-Sentry",
                 "branch": "master"

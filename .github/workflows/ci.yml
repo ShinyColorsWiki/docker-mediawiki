@@ -93,7 +93,9 @@ jobs:
 
     - name: Test VisualEditor
       if: success() || failure()
-      run: curl -sL --fail-with-body --max-time 10 "http://127.0.0.1:8080/w/api.php?action=visualeditor&format=json&page=arbitrary_page&paction=parse&wikitext=arbitrary"
+      run: |
+        curl -fsSL --max-time 10 "http://127.0.0.1:8080/w/api.php?action=visualeditor&format=json&page=arbitrary_page&paction=parse&wikitext=arbitrary" |
+          jq -e '.visualeditor.result == "success"'
 
     - name: Test Special:Version (timeout 1m)
       timeout-minutes: 1

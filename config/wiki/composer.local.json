@@ -5,7 +5,6 @@
                 "extensions/AWS/composer.json",
                 "extensions/AwsSesMailer/composer.json",
                 "extensions/CrowdSec/composer.json",
-                "extensions/Sentry/composer.json",
                 "extensions/TimedMediaHandler/composer.json"
             ]
         }
@@ -14,6 +13,7 @@
         "mediawiki/semantic-media-wiki": "^7.4.1",
         "mediawiki/semantic-result-formats": "^6.0.2",
         "mediawiki/semantic-scribunto": "^3.0.0",
-        "mediawiki/simple-batch-upload": "^4.0.1"
+        "mediawiki/simple-batch-upload": "^4.0.1",
+        "sentry/sentry": "^4.40.0"
     }
 }

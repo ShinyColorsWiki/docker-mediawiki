@@ -24,7 +24,7 @@ COPY config/extension-list.json /tmp/mediawiki-extension-downloader.json
 
 # Install PHP Redis and some other extensions
 RUN apk add --update --no-cache \
-    curl tar gzip \
+    curl tar gzip patch \
     # PHPs
     php${PHP_VERSION} php${PHP_VERSION}-fpm \
     # Mediawiki requirements
@@ -47,6 +47,10 @@ RUN MEDIAWIKI_MAJOR_VERSION="$(echo ${MEDIAWIKI_VERSION} | cut -d. -f-2)" MWREL=
     && rm mediawiki.tar.gz
 
 RUN /tmp/mediawiki-extension-downloader --config /tmp/mediawiki-extension-downloader.json --target /tmp/mediawiki --force-rm-target=true
+
+# REL1_47 StopForumSpam can pass false to IPUtils during edit permission checks.
+COPY patches/stopforumspam-ip.patch /tmp/
+RUN patch -p1 -d /tmp/mediawiki < /tmp/stopforumspam-ip.patch
 
 COPY config/wiki/composer.local.json /tmp/mediawiki/
 WORKDIR /tmp/mediawiki

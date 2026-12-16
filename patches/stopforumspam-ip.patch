@@ -1,0 +1,8 @@
+--- a/extensions/StopForumSpam/includes/DenyListManager.php
++++ b/extensions/StopForumSpam/includes/DenyListManager.php
+@@ -83 +83 @@
+-	 * @param string $ip An IP address
++	 * @param string|false $ip IP address or false from Hooks::getIPFromUser()
+@@ -87 +87 @@ public function isIpDenyListed( $ip )
+-		if ( IPUtils::isIPAddress( $ip ) === null ) {
++		if ( $ip === false || !IPUtils::isIPAddress( $ip ) ) {

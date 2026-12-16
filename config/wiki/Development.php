@@ -38,6 +38,9 @@ if ( getenv( 'MEDIAWIKI_DEBUG' ) ) {
 	# Disable CrowdSec
 	$wgCrowdSecEnable = false;
 
+	# Resolve the bundled StopForumSpam test list from both FPM and CLI.
+	$wgSFSIPListLocation = "$IP/extensions/StopForumSpam/tests/phpunit/sample_denylist_all.txt";
+
 	$wgShowExceptionDetails = true;
 	#$wgDebugLogFile = "/opt/wiki/log/debug-{$wgDBname}.log";
 }
