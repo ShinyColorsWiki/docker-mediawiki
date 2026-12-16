@@ -250,9 +250,7 @@ $wgRelatedArticlesFooterWhitelistedSkins = array( 'vector', 'minerva' );
 
 # Math/Tex
 wfLoadExtension( 'Math' );
-$wgDefaultUserOptions['math'] = 'mathml';
-$wgMathFullRestbaseURL = 'https://wikimedia.org/api/rest_';
-$wgMathMathMLUrl = 'https://mathoid-beta.wmflabs.org';
+$wgDefaultUserOptions['math'] = 'native';
 
 # Chart
 wfLoadExtension( 'JsonConfig' ); # dependency
