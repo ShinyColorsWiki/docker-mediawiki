@@ -1,5 +1,6 @@
 ARG MEDIAWIKI_VERSION=1.43.14
-ARG ALPINE_VERSION=3.24
+ARG ALPINE_VERSION=3.25
+ARG PHP_RELEASE=8.3.38
 ARG PHP_VERSION=83
 
 FROM alpine:$ALPINE_VERSION AS chart-renderer
@@ -13,31 +14,56 @@ RUN curl -fSL "https://gitlab.wikimedia.org/repos/mediawiki/services/chart-rende
     && npm run build \
     && npm prune --omit=dev --no-audit --no-fund
 
-# Download mediawiki
-FROM alpine:$ALPINE_VERSION AS builder
-ARG MEDIAWIKI_VERSION
+# Alpine's PHP security packages can arrive at different times on amd64 and arm64.
+# Build modules against the same patched PHP as CLI and FPM, keeping build tools out of the image.
+FROM php:${PHP_RELEASE}-fpm-alpine${ALPINE_VERSION} AS php-build
+RUN apk add --no-cache $PHPIZE_DEPS gd-dev icu-dev linux-headers lua5.1-dev lz4-dev zstd-dev pax-utils
+COPY config/php-extensions.sha256 /tmp/
+WORKDIR /tmp
+RUN set -eu; \
+    docker-php-source extract; \
+    while read -r hash archive; do \
+        curl -fsSL --retry 3 "https://pecl.php.net/get/$archive" -o "$archive"; \
+        echo "$hash  $archive" | sha256sum -c -; \
+        dir="/usr/src/php/ext/${archive%-*}"; \
+        mkdir -p "$dir"; \
+        tar -xzf "$archive" -C "$dir" --strip-components=1; \
+    done < php-extensions.sha256; \
+    docker-php-ext-configure gd --with-external-gd; \
+    docker-php-ext-install -j"$(nproc)" calendar gd intl mysqli pcntl apcu igbinary msgpack LuaSandbox; \
+    docker-php-ext-configure redis --enable-redis-igbinary --enable-redis-msgpack \
+        --enable-redis-lzf --enable-redis-lz4 --with-liblz4 --enable-redis-zstd; \
+    docker-php-ext-install -j"$(nproc)" redis
+RUN scanelf --needed --nobanner --format '%n#p' --recursive \
+        /usr/local/bin/php /usr/local/sbin/php-fpm /usr/local/lib/php/extensions \
+    | tr ',' '\n' | sort -u | sed '/^$/d;s/^/so:/' > /tmp/php-deps
+
+FROM alpine:${ALPINE_VERSION} AS php-runtime
 ARG PHP_VERSION
+ARG PHP_RELEASE
+COPY --from=php-build /usr/local/bin/php /usr/bin/php${PHP_VERSION}
+COPY --from=php-build /usr/local/sbin/php-fpm /usr/sbin/php-fpm${PHP_VERSION}
+COPY --from=php-build /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=php-build /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+COPY --from=php-build /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
+RUN --mount=from=php-build,source=/tmp/php-deps,target=/tmp/php-deps \
+    apk add --no-cache $(cat /tmp/php-deps) \
+    && ln -s php${PHP_VERSION} /usr/bin/php \
+    && php -r 'exit(PHP_VERSION === $argv[1] ? 0 : 1);' "$PHP_RELEASE" \
+    && php-fpm${PHP_VERSION} -v | grep -F "PHP $PHP_RELEASE " \
+    && php -r 'foreach (array_slice($argv, 1) as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing $ext\n"); exit(1); } }' \
+        apcu calendar curl dom gd igbinary intl luasandbox mbstring msgpack mysqli pcntl redis sodium "Zend OPcache"
+
+# Download mediawiki
+FROM php-runtime AS builder
+ARG MEDIAWIKI_VERSION
 
 RUN mkdir -p /tmp/composer /tmp/mediawiki
 COPY --from=ghcr.io/shinycolorswiki/mediawiki-extension-downloader:46d7ceff974dfb5bc17c86d164c213e97ba3a159 /app /tmp/mediawiki-extension-downloader
 COPY config/extension-list.json /tmp/mediawiki-extension-downloader.json
 
-# Install PHP Redis and some other extensions
-RUN apk add --update --no-cache \
-    curl tar gzip \
-    # PHPs
-    php${PHP_VERSION} php${PHP_VERSION}-fpm \
-    # Mediawiki requirements
-    php${PHP_VERSION}-session php${PHP_VERSION}-openssl php${PHP_VERSION}-json php${PHP_VERSION}-mbstring php${PHP_VERSION}-fileinfo \
-    php${PHP_VERSION}-intl php${PHP_VERSION}-calendar php${PHP_VERSION}-xml \
-    # Mediawiki configuration requirements.
-    php${PHP_VERSION}-curl php${PHP_VERSION}-mysqli php${PHP_VERSION}-mysqlnd php${PHP_VERSION}-gd php${PHP_VERSION}-dom php${PHP_VERSION}-ctype \
-    php${PHP_VERSION}-iconv php${PHP_VERSION}-zlib php${PHP_VERSION}-xmlreader \
-    # Mediawiki caching and extensions requirements
-    php${PHP_VERSION}-simplexml php${PHP_VERSION}-tokenizer php${PHP_VERSION}-xmlwriter php${PHP_VERSION}-opcache php${PHP_VERSION}-phar \
-    php${PHP_VERSION}-pecl-apcu php${PHP_VERSION}-pecl-redis php${PHP_VERSION}-pcntl php${PHP_VERSION}-posix \
-    # Composer
-    composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer.phar
+RUN apk add --no-cache curl tar gzip unzip
 
 ARG BUILD_VER=0
 
@@ -52,14 +78,10 @@ COPY config/wiki/composer.local.json /tmp/mediawiki/
 WORKDIR /tmp/mediawiki
 
 # Composer needs local user or set the flag for plugins. (that includes installer)
-RUN COMPOSER_HOME=/tmp/composer COMPOSER_ALLOW_SUPERUSER=1 /usr/bin/php$PHP_VERSION /usr/bin/composer.phar update --no-dev --optimize-autoloader
+RUN COMPOSER_HOME=/tmp/composer COMPOSER_ALLOW_SUPERUSER=1 php /usr/bin/composer.phar update --no-dev --optimize-autoloader
 
-# NO I WON'T USE PHP IMAGE SINCE IT'S TOO BIG
-FROM alpine:$ALPINE_VERSION
-ARG PHP_VERSION
-
-# LuaSandbox package is added on community branch (as of v3.19) ).
-RUN apk add --update --no-cache \
+FROM php-runtime
+RUN apk add --no-cache \
     # Basic utils
     curl imagemagick rsvg-convert diffutils ffmpeg sudo lua tar bzip2 zstd bash mariadb-client \
     nodejs python3 \
@@ -68,18 +90,11 @@ RUN apk add --update --no-cache \
     # See https://github.com/krallin/tini.
     tini \
     # due to index eats cpu, need limit
-    cpulimit \
-    # PHPs
-    php${PHP_VERSION} php${PHP_VERSION}-fpm \
-    # Mediawiki requirements
-    php${PHP_VERSION}-session php${PHP_VERSION}-openssl php${PHP_VERSION}-json php${PHP_VERSION}-mbstring php${PHP_VERSION}-fileinfo \
-    php${PHP_VERSION}-intl php${PHP_VERSION}-calendar php${PHP_VERSION}-xml \
-    # Mediawiki configuration requirements.
-    php${PHP_VERSION}-curl php${PHP_VERSION}-mysqli php${PHP_VERSION}-mysqlnd php${PHP_VERSION}-gd php${PHP_VERSION}-dom php${PHP_VERSION}-ctype \
-    php${PHP_VERSION}-iconv php${PHP_VERSION}-zlib php${PHP_VERSION}-xmlreader php${PHP_VERSION}-pecl-luasandbox \
-    # Mediawiki caching and extensions requirements
-    php${PHP_VERSION}-simplexml php${PHP_VERSION}-tokenizer php${PHP_VERSION}-xmlwriter php${PHP_VERSION}-opcache php${PHP_VERSION}-phar \
-    php${PHP_VERSION}-pecl-apcu php${PHP_VERSION}-pecl-redis php${PHP_VERSION}-pcntl php${PHP_VERSION}-posix
+    cpulimit
+
+COPY config/php-fpm.conf /usr/local/etc/php-fpm.conf
+RUN printf 'upload_max_filesize=128M\npost_max_size=128M\n' > /usr/local/etc/php/conf.d/uploads.ini \
+    && php-fpm${PHP_VERSION} -t
 
 # Make folder and copy mediawiki into here.
 RUN mkdir /srv/wiki && chown nginx:www-data /srv/wiki && \
